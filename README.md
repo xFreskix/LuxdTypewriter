@@ -10,8 +10,6 @@
 
 [Download](https://github.com/xFreskix/LuxdTypewriter/releases/latest) · [Report a bug](https://github.com/xFreskix/LuxdTypewriter/issues) · [Support the project](https://ko-fi.com/xfreskix)
 
-![A guard asks the player for help](.github/assets/demo.gif)
-
 </div>
 
 LuxdTypewriter is a [Typewriter](https://modrinth.com/plugin/typewriter) extension. You write the story in the Typewriter panel as usual, and players see it in a [LuxDialogues](https://wiki.aselstudios.com/luxdialogues/first-install) window instead of the chat.
@@ -24,10 +22,6 @@ LuxdTypewriter is a [Typewriter](https://modrinth.com/plugin/typewriter) extensi
 - **Works both ways:** play dialogues written in LuxDialogues' own YAML files, or start Typewriter sequences from them.
 - **Cinematics:** show dialogue pages on a cinematic timeline.
 - **NPCs:** works with Typewriter's Entity NPCs. With Citizens, NPCs stand still while they talk.
-
-| Answers | Quests |
-| :---: | :---: |
-| ![A blacksmith with three answers](.github/assets/answers.png) | ![A quest reward in a dialogue](.github/assets/quest.png) |
 
 ## Requirements
 

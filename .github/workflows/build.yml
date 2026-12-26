@@ -1,0 +1,75 @@
+name: Build
+
+# Every push and pull request is built and tested.
+# Pushing a tag such as v1.4.1 also publishes a release with the jar.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches extension.version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^extension\.version=//p' gradle.properties)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but gradle.properties says $version."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Build and test
+        run: ./gradlew build --console=plain
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LuxdTypewriter
+          path: core/build/libs/LuxdTypewriter-*.jar
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: LuxdTypewriter
+          path: dist
+
+      # The notes are the message of the tag, plus the Typewriter version it was built for.
+      - name: Write the release notes
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          engine=$(sed -n 's/^typewriter\.engineVersion=//p' gradle.properties)
+          git tag --list "$GITHUB_REF_NAME" --format='%(contents)' > notes.txt
+          printf '\nCompatibility: Typewriter %s\n' "$engine" >> notes.txt
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.jar \
+            --verify-tag \
+            --title "LuxdTypewriter-${GITHUB_REF_NAME#v}" \
+            --notes-file notes.txt

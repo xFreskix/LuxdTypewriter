@@ -37,11 +37,7 @@ class LuxEventListener(
     override fun onRedirected(playerId: UUID, fromDialogueId: String?, toDialogueId: String) {
         fromDialogueId?.let(::forgetOwnerLater)
         val session = registry.find(playerId) ?: return
-        if (session.markRedirected(fromDialogueId, toDialogueId) == RedirectOutcome.ABORT) {
-            registry.release(session)
-            session.markAborting()
-            session.end()
-        }
+        if (session.markRedirected(fromDialogueId, toDialogueId) == RedirectOutcome.ABORT) registry.abort(session)
     }
 
     override fun onStopped(playerId: UUID, dialogueId: String) {
@@ -54,7 +50,7 @@ class LuxEventListener(
     /** A stale session would swallow the events of the player's next conversation. */
     @EventHandler(priority = EventPriority.MONITOR)
     fun onQuit(event: PlayerQuitEvent) {
-        registry.close(event.player.uniqueId, completed = false)
+        registry.find(event.player)?.let(registry::abort)
     }
 
     /** Delayed so the `on_lux_dialogue_stop` listener can still read it for the same event. */

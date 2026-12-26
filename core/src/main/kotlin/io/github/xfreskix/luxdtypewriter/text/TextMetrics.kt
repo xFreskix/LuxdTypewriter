@@ -21,6 +21,7 @@ object TextMetrics {
     internal val TAG = Regex("""</?[a-zA-Z#!][^<>]*>""")
     internal val HEX_COLOR = Regex("#[0-9a-fA-F]{6}")
     internal val GLYPH = Regex("<(ld)?glyph:[^<>]+>", RegexOption.IGNORE_CASE)
+    private val PAUSE = Regex("""<wait\.(\d+)>""")
     private const val SECTION = '§'
 
     /** Glyphs that are not 5 px wide. */
@@ -44,6 +45,12 @@ object TextMetrics {
         scan(text, onMarkup = { markup, _ -> if (GLYPH.matches(markup)) count++ }, onCharacter = { count++ })
         return count
     }
+
+    /** Ticks LuxDialogues stops at the `<wait.N>` tags of [text] while typing. */
+    fun pauseTicks(text: String): Int = PAUSE.findAll(text).sumOf { it.groupValues[1].toIntOrNull() ?: 0 }
+
+    /** Markup LuxDialogues handles while typing, so it never shows as text. */
+    fun isTypingSafe(markup: String): Boolean = GLYPH.matches(markup) || PAUSE.matches(markup)
 
     fun advanceOf(character: Char): Int = when {
         isZeroWidth(character) -> 0

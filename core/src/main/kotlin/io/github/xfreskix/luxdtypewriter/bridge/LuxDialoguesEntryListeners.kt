@@ -11,7 +11,7 @@ import io.github.xfreskix.luxdtypewriter.entries.event.LuxAnswerEventContextKeys
 import io.github.xfreskix.luxdtypewriter.entries.event.OnLuxAnswerEntry
 import io.github.xfreskix.luxdtypewriter.entries.event.OnLuxDialogueStartEntry
 import io.github.xfreskix.luxdtypewriter.entries.event.OnLuxDialogueStopEntry
-import io.github.xfreskix.luxdtypewriter.text.TextResolver
+import io.github.xfreskix.luxdtypewriter.text.TextLayout
 import org.aselstudios.luxdialoguesapi.Events.DialogueAnsweredEvent
 import org.aselstudios.luxdialoguesapi.Events.DialogueStartEvent
 import org.aselstudios.luxdialoguesapi.Events.DialogueStopEvent
@@ -42,7 +42,7 @@ fun onLuxAnswer(event: DialogueAnsweredEvent, query: Query<OnLuxAnswerEntry>) {
     }.triggerAllFor(event.player) {
         LuxAnswerEventContextKeys.DIALOGUE_ID withValue dialogueId
         LuxAnswerEventContextKeys.ANSWER_ID withValue answerId
-        LuxAnswerEventContextKeys.ANSWER_TEXT withValue TextResolver.stripFormatting(answerText)
+        LuxAnswerEventContextKeys.ANSWER_TEXT withValue TextLayout.stripFormatting(answerText)
     }
 }
 

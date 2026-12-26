@@ -1,8 +1,8 @@
 package io.github.xfreskix.luxdtypewriter
 
 import com.typewritermc.engine.paper.entry.AudienceManager
+import io.github.xfreskix.luxdtypewriter.blueprint.LuxDialogueFactory
 import io.github.xfreskix.luxdtypewriter.bridge.LuxBridge
-import io.github.xfreskix.luxdtypewriter.build.LuxDialogueFactory
 import io.github.xfreskix.luxdtypewriter.preview.PreviewSandbox
 import io.github.xfreskix.luxdtypewriter.session.LuxSessionRegistry
 import org.koin.java.KoinJavaComponent

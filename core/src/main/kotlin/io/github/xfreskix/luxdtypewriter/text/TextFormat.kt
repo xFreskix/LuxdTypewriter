@@ -5,12 +5,12 @@ package io.github.xfreskix.luxdtypewriter.text
  * MiniMessage only at the end, so tags show while typing and the box shifts.
  */
 enum class TextFormat {
-    /** Colours become `#rrggbb` codes; other tags except glyphs are dropped. */
+    /** Colours become `#rrggbb` codes; only glyphs and `<wait.N>` pauses are kept besides. */
     TYPING_SAFE,
 
     /** Sent as written. */
     MINI_MESSAGE,
 
-    /** Everything but glyphs is removed. */
+    /** Everything but glyphs and `<wait.N>` pauses is removed. */
     PLAIN,
 }

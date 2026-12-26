@@ -7,6 +7,7 @@ import com.typewritermc.engine.paper.entry.entity.PositionProperty
 import com.typewritermc.engine.paper.entry.entity.SingleChildActivity
 import com.typewritermc.engine.paper.entry.entries.EntityActivityEntry
 import io.github.xfreskix.luxdtypewriter.LuxServices
+import org.bukkit.entity.Player
 import java.time.Duration
 
 /** Only decides which child runs; [SingleChildActivity] keeps their state. */
@@ -22,7 +23,7 @@ class LuxInDialogueActivity(
         if (context.viewers.any { isTalkingTo(it, context) && isMakingProgress(it) }) talkingActivity else idleActivity
 
     /** Same signal as the built-in activity, so native dialogues count too. */
-    private fun isTalkingTo(viewer: org.bukkit.entity.Player, context: ActivityContext): Boolean {
+    private fun isTalkingTo(viewer: Player, context: ActivityContext): Boolean {
         val speakers = viewer.speakersInDialogue
         if (speakers.isEmpty()) return false
         val definition = context.instanceRef.get()?.definition
@@ -30,7 +31,7 @@ class LuxInDialogueActivity(
     }
 
     /** Without a Lux session the player is in a native dialogue, which handles its own idling. */
-    private fun isMakingProgress(viewer: org.bukkit.entity.Player): Boolean {
+    private fun isMakingProgress(viewer: Player): Boolean {
         if (idleDuration.isZero || idleDuration.isNegative) return true
 
         val session = LuxServices.registry.find(viewer) ?: return true

@@ -5,7 +5,7 @@ import com.typewritermc.moduleplugin.ReleaseChannel
 
 val engineVersion = rootProject.extra["engineVersion"] as String
 
-// Artifacts are published without the beta suffix (0.9.0-beta-177 → 0.9.0).
+// Artifacts are published without the beta suffix (0.9.0-beta-178 → 0.9.0).
 val artifactVersion = engineVersion.substringBefore("-beta")
 
 val citizensVersion: String = providers.gradleProperty("citizens.version").get()
@@ -49,8 +49,8 @@ typewriter {
         description = """
             |LuxdTypewriter renders Typewriter dialogue with the LuxDialogues interface.
             |
-            |Write the story in the Typewriter web panel — speakers, pages, answers, criteria,
-            |modifiers and triggers — and the player sees it through the LuxDialogues UI instead
+            |Write the story in the Typewriter web panel (speakers, pages, answers, criteria,
+            |modifiers and triggers) and the player sees it through the LuxDialogues UI instead
             |of chat. Everything stays inside Typewriter's interaction system, so NPC activities,
             |cinematics, quests and the interaction context keep working exactly as they do with
             |the built-in dialogue entries.

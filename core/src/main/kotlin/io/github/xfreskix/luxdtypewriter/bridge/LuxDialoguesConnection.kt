@@ -2,11 +2,10 @@ package io.github.xfreskix.luxdtypewriter.bridge
 
 import com.typewritermc.core.extension.annotations.Singleton
 import com.typewritermc.engine.paper.plugin
+import io.github.xfreskix.luxdtypewriter.util.LUX_PLUGIN_NAME
 import io.github.xfreskix.luxdtypewriter.util.LuxLogger
 import org.aselstudios.luxdialoguesapi.DialogueProvider
 import org.aselstudios.luxdialoguesapi.LuxDialoguesAPI
-
-private const val LUX_PLUGIN_NAME = "LuxDialogues"
 
 /**
  * Finds the LuxDialogues provider. It is never cached: LuxDialogues registers it

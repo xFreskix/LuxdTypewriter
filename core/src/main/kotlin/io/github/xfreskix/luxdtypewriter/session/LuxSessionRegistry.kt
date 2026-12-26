@@ -44,8 +44,7 @@ class LuxSessionRegistry {
                     "dialogue was cancelled. This is handled safely, but usually means two " +
                     "sequences are competing for the same player.",
             )
-            previous.markAborting()
-            previous.end()
+            previous.abort()
         }
     }
 
@@ -56,20 +55,24 @@ class LuxSessionRegistry {
     fun activeSessions(): List<LuxSession> = sessions.values.filter { it.isActive }
 
     /** The session of [playerId] only if it owns [dialogueId]. */
-    fun findOwning(playerId: UUID, dialogueId: String?): LuxSession? {
-        if (dialogueId == null) return null
-        return sessions[playerId]?.takeIf { it.dialogueId == dialogueId }
-    }
+    fun findOwning(playerId: UUID, dialogueId: String): LuxSession? =
+        sessions[playerId]?.takeIf { it.dialogueId == dialogueId }
 
     /** Removes [session] only if still current: a replaced dialogue may close late. */
     fun release(session: LuxSession) {
         sessions.remove(session.playerId, session)
     }
 
-    fun close(playerId: UUID, completed: Boolean = false) {
-        val session = sessions.remove(playerId) ?: return
-        if (completed) session.markCompleting() else session.markAborting()
-        session.end()
+    /** Releases [session] and ends it as finished by the player. */
+    fun complete(session: LuxSession) {
+        release(session)
+        session.complete()
+    }
+
+    /** Releases [session] and ends it as not finished. */
+    fun abort(session: LuxSession) {
+        release(session)
+        session.abort()
     }
 
     /** Called on shutdown and `/typewriter reload`. */
@@ -77,10 +80,7 @@ class LuxSessionRegistry {
         val snapshot = sessions.values.toList()
         sessions.clear()
         dialogueOwners.clear()
-        snapshot.forEach { session ->
-            session.markAborting()
-            session.end()
-        }
+        snapshot.forEach { it.abort() }
     }
 
     private companion object {

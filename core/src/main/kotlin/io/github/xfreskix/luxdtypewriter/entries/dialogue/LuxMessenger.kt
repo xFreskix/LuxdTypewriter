@@ -13,14 +13,17 @@ import io.github.xfreskix.luxdtypewriter.LuxServices
 import io.github.xfreskix.luxdtypewriter.bridge.ClickIntent
 import io.github.xfreskix.luxdtypewriter.bridge.DialogueView
 import io.github.xfreskix.luxdtypewriter.bridge.LuxBridge
+import io.github.xfreskix.luxdtypewriter.bridge.OpenResult
 import io.github.xfreskix.luxdtypewriter.bridge.clickIntent
 import io.github.xfreskix.luxdtypewriter.bridge.interactAfterNativeInput
+import io.github.xfreskix.luxdtypewriter.bridge.openAndConfirm
 import io.github.xfreskix.luxdtypewriter.session.LuxSession
 import io.github.xfreskix.luxdtypewriter.session.LuxSessionListener
 import io.github.xfreskix.luxdtypewriter.session.LuxSessionRegistry
 import io.github.xfreskix.luxdtypewriter.util.LuxLogger
 import kotlinx.coroutines.Dispatchers
 import org.bukkit.entity.Player
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Shared base of both Lux messengers.
@@ -43,10 +46,11 @@ abstract class LuxMessenger<E : DialogueEntry>(
     protected var session: LuxSession? = null
 
     @Volatile
-    protected var dialogueSent = false
+    private var dialogueSent = false
 
     @Volatile
     protected var disposed = false
+        private set
 
     @Volatile
     protected var verdict: MessengerState? = null
@@ -57,6 +61,9 @@ abstract class LuxMessenger<E : DialogueEntry>(
     /** Once the interaction listener delivers clicks, [animationComplete] is ignored. */
     @Volatile
     private var listenerOwnsInput = false
+
+    /** One click on an NPC can be reported twice; the second report must not count as another click. */
+    private val forwarding = AtomicBoolean()
 
     /** Typewriter's "next" signal: late and without a button, so only a fallback. */
     override var animationComplete: Boolean
@@ -78,6 +85,39 @@ abstract class LuxMessenger<E : DialogueEntry>(
     /** Called once LuxDialogues is known to be available. */
     protected abstract fun start()
 
+    /** Logged when LuxDialogues accepts the dialogue but nothing appears. */
+    protected abstract val neverShownWarning: String
+
+    /** Logged when the command cooldown outlasts every retry. */
+    protected abstract val cooldownWarning: String
+
+    /** Registers [newSession] and shows its dialogue with [open]. Returns whether it is on screen. */
+    protected suspend fun show(newSession: LuxSession, open: suspend () -> OpenResult): Boolean {
+        session = newSession
+        registry.open(newSession)
+
+        val opened = bridge.openAndConfirm(player, newSession.dialogueId, open)
+        if (opened != OpenResult.OPENED) {
+            warnNotShown(opened)
+            registry.abort(newSession)
+            return false
+        }
+        if (disposed) {
+            // The sequence moved on while the window was opening.
+            closeSession(newSession)
+            return false
+        }
+        dialogueSent = true
+        return true
+    }
+
+    private fun warnNotShown(opened: OpenResult) = when (opened) {
+        OpenResult.NOT_SHOWN -> LuxLogger.warnOnce(key = "never-shown-${entry.id}", message = neverShownWarning)
+        OpenResult.COOLDOWN -> LuxLogger.warnOnce(key = "cooldown-${entry.id}", message = cooldownWarning)
+        // Already reported by the bridge.
+        OpenResult.OPENED, OpenResult.UNAVAILABLE, OpenResult.FAILED -> Unit
+    }
+
     protected open fun acceptsInput(): Boolean = !disposed
 
     override fun onClick(session: LuxSession, select: Boolean) {
@@ -94,8 +134,13 @@ abstract class LuxMessenger<E : DialogueEntry>(
         if (!dialogueSent || session == null || !acceptsInput()) return
         if (intent == ClickIntent.NONE || view !is DialogueView.Open) return
 
+        if (!forwarding.compareAndSet(false, true)) return
         Dispatchers.UntickedAsync.launch {
-            val forwarded = bridge.interactAfterNativeInput(player, session.dialogueId, view) { acceptsInput() }
+            val forwarded = try {
+                bridge.interactAfterNativeInput(player, session.dialogueId, view) { acceptsInput() }
+            } finally {
+                forwarding.set(false)
+            }
             LuxLogger.trace(player) {
                 "click: '${session.dialogueId}' page=${view.pageId} intent=$intent forwarded=$forwarded"
             }
@@ -131,10 +176,7 @@ abstract class LuxMessenger<E : DialogueEntry>(
 
     /** Ends [session] as aborted by us and closes its window if still shown. */
     protected suspend fun closeSession(session: LuxSession) {
-        registry.release(session)
-        session.markCloseRequested()
-        session.markAborting()
-        session.end()
+        registry.abort(session)
         bridge.clearIfShowing(player, session.dialogueId)
     }
 }

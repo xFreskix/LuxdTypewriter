@@ -3,7 +3,7 @@ package io.github.xfreskix.luxdtypewriter.bridge
 import com.typewritermc.core.extension.annotations.Singleton
 import com.typewritermc.core.utils.switchContext
 import com.typewritermc.engine.paper.utils.Sync
-import io.github.xfreskix.luxdtypewriter.build.DialogueBlueprint
+import io.github.xfreskix.luxdtypewriter.blueprint.DialogueBlueprint
 import io.github.xfreskix.luxdtypewriter.util.LuxLogger
 import kotlinx.coroutines.Dispatchers
 import org.aselstudios.luxdialoguesapi.DialogueProvider
@@ -25,36 +25,47 @@ class LuxDialoguesBridge(
     override suspend fun open(player: Player, dialogue: DialogueBlueprint, pageId: String): OpenResult =
         onMainThread(player, "open", OpenResult.UNAVAILABLE, OpenResult.FAILED) { provider ->
             val luxDialogue = dialogue.toLuxDialogue()
-            when {
-                provider.isInDialogue(player) == true -> {
-                    provider.redirectDialogue(player, luxDialogue, pageId)
-                    OpenResult.OPENED
-                }
-                provider.isInCommandCooldown(player) == true -> OpenResult.COOLDOWN
-                else -> {
-                    tracker.watch(player)
-                    provider.sendDialogue(player, luxDialogue, pageId)
-                    OpenResult.OPENED
-                }
-            }
+            provider.show(
+                player,
+                redirect = { redirectDialogue(player, luxDialogue, pageId) },
+                send = { sendDialogue(player, luxDialogue, pageId) },
+            )
         }
 
     override suspend fun openById(player: Player, dialogueId: String, pageId: String?): OpenResult =
         onMainThread(player, "openById", OpenResult.UNAVAILABLE, OpenResult.FAILED) { provider ->
-            when {
-                provider.isInDialogue(player) == true -> {
-                    provider.redirectDialogue(player, dialogueId, redirectPage(provider, dialogueId, pageId))
-                    OpenResult.OPENED
-                }
-                provider.isInCommandCooldown(player) == true -> OpenResult.COOLDOWN
-                else -> {
-                    tracker.watch(player)
-                    if (pageId == null) provider.sendDialogue(player, dialogueId)
-                    else provider.sendDialogue(player, dialogueId, pageId)
-                    OpenResult.OPENED
-                }
+            val inDialogue = provider.isInDialogue(player) == true
+            val redirectPage = if (inDialogue) pageId ?: redirectPage(provider, dialogueId) else null
+            if (inDialogue && redirectPage == null) {
+                // Closing starts the command cooldown; the next try is a fresh open.
+                provider.clearDialogue(player)
+                return@onMainThread OpenResult.COOLDOWN
             }
+            provider.show(
+                player,
+                redirect = { redirectDialogue(player, dialogueId, redirectPage) },
+                send = {
+                    if (pageId == null) sendDialogue(player, dialogueId)
+                    else sendDialogue(player, dialogueId, pageId)
+                },
+            )
         }
+
+    /** Replaces an open dialogue in place; the command cooldown only blocks fresh ones. */
+    private inline fun DialogueProvider.show(
+        player: Player,
+        redirect: DialogueProvider.() -> Unit,
+        send: DialogueProvider.() -> Unit,
+    ): OpenResult {
+        if (isInDialogue(player) == true) {
+            redirect()
+            return OpenResult.OPENED
+        }
+        if (isInCommandCooldown(player) == true) return OpenResult.COOLDOWN
+        tracker.watch(player)
+        send()
+        return OpenResult.OPENED
+    }
 
     override suspend fun clear(player: Player): Boolean =
         onMainThread(player, "clear", false, false) { provider ->
@@ -110,12 +121,11 @@ class LuxDialoguesBridge(
             provider.getDialogueById(dialogueId)?.pages?.values?.any { it.id == pageId } == true
         }
 
-    /** A redirect needs an explicit page: LuxDialogues resolves `start-page` only on a fresh open. */
-    private fun redirectPage(provider: DialogueProvider, dialogueId: String, pageId: String?): String {
-        if (pageId != null) return pageId
+    /** The page to redirect to, or `null` if only a fresh open can resolve the `start-page` of [dialogueId]. */
+    private fun redirectPage(provider: DialogueProvider, dialogueId: String): String? {
         val dialogue = provider.getDialogueById(dialogueId)
             ?: error("LuxDialogues has no dialogue '$dialogueId' to redirect to.")
-        return unconditionalStartPage(dialogueId, dialogue.startPage, dialogue.pages.values.map { it.id })
+        return fixedStartPage(dialogue.startPage, dialogue.pages.values.map { it.id })
     }
 
     private suspend inline fun <T> onMainThread(

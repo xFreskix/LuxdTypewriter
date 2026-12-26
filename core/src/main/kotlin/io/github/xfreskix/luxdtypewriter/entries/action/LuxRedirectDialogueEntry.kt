@@ -4,14 +4,15 @@ import com.typewritermc.core.books.pages.Colors
 import com.typewritermc.core.entries.Ref
 import com.typewritermc.core.extension.annotations.Entry
 import com.typewritermc.core.extension.annotations.Help
-import com.typewritermc.core.utils.launch
 import com.typewritermc.core.utils.UntickedAsync
+import com.typewritermc.core.utils.launch
 import com.typewritermc.engine.paper.entry.Criteria
 import com.typewritermc.engine.paper.entry.Modifier
 import com.typewritermc.engine.paper.entry.TriggerableEntry
 import com.typewritermc.engine.paper.entry.entries.ActionEntry
 import com.typewritermc.engine.paper.entry.entries.ActionTrigger
 import io.github.xfreskix.luxdtypewriter.LuxServices
+import io.github.xfreskix.luxdtypewriter.bridge.openByIdWhenReady
 import kotlinx.coroutines.Dispatchers
 
 /**
@@ -37,6 +38,6 @@ class LuxRedirectDialogueEntry(
         val player = player
         val target = dialogueId
         val startPage = page
-        Dispatchers.UntickedAsync.launch { LuxServices.bridge.openById(player, target, startPage.ifBlank { null }) }
+        Dispatchers.UntickedAsync.launch { LuxServices.bridge.openByIdWhenReady(player, target, startPage.ifBlank { null }) }
     }
 }

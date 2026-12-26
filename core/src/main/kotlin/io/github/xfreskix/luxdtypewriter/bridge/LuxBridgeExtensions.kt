@@ -14,7 +14,7 @@ private val NATIVE_INPUT_GRACE = 100.milliseconds
  * Retries [open] for up to a second while LuxDialogues reports its command
  * cooldown, which two chained dialogues always hit.
  */
-suspend fun retryWhileOnCooldown(open: suspend () -> OpenResult): OpenResult {
+private suspend fun retryWhileOnCooldown(open: suspend () -> OpenResult): OpenResult {
     repeat(COOLDOWN_RETRIES) {
         val result = open()
         if (result != OpenResult.COOLDOWN) return result
@@ -22,6 +22,10 @@ suspend fun retryWhileOnCooldown(open: suspend () -> OpenResult): OpenResult {
     }
     return OpenResult.COOLDOWN
 }
+
+/** [LuxBridge.openById], waiting for the command cooldown to pass. */
+suspend fun LuxBridge.openByIdWhenReady(player: Player, dialogueId: String, pageId: String?): OpenResult =
+    retryWhileOnCooldown { openById(player, dialogueId, pageId) }
 
 /**
  * Opens a dialogue and checks it reached the screen: LuxDialogues may accept a
@@ -55,6 +59,3 @@ suspend fun LuxBridge.interactAfterNativeInput(
     delay(NATIVE_INPUT_GRACE)
     return interactIfUnchanged(player, dialogueId, pageId, seen.typing, guard)
 }
-
-private fun DialogueView.isShowing(dialogueId: String): Boolean =
-    this is DialogueView.Open && this.dialogueId == dialogueId

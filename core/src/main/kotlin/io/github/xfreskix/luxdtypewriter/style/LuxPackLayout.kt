@@ -1,6 +1,7 @@
 package io.github.xfreskix.luxdtypewriter.style
 
 import com.typewritermc.engine.paper.plugin
+import io.github.xfreskix.luxdtypewriter.util.LUX_PLUGIN_NAME
 import io.github.xfreskix.luxdtypewriter.util.LuxLogger
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
@@ -27,7 +28,7 @@ object LuxPackLayout {
     private fun layout(): Layout = cached ?: load().also { cached = it }
 
     private fun load(): Layout {
-        val folder = plugin.server.pluginManager.getPlugin("LuxDialogues")?.dataFolder ?: return Layout.UNKNOWN
+        val folder = plugin.server.pluginManager.getPlugin(LUX_PLUGIN_NAME)?.dataFolder ?: return Layout.UNKNOWN
         val file = findLinesFile(folder) ?: return Layout.UNKNOWN
         return runCatching { parse(YamlConfiguration.loadConfiguration(file)) }
             .onSuccess { layout ->

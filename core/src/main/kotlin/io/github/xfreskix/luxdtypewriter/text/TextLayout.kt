@@ -5,7 +5,9 @@ import java.util.Locale
 /** Wrapping, shortening, small caps and stripping. Markup is never split or measured. */
 object TextLayout {
     private const val ELLIPSIS = "..."
-    private const val BLANK_LINE = " "
+
+    /** Shown for a line without text. */
+    const val BLANK_LINE = " "
 
     /** Tags that never need re-opening on the next line. */
     private val STANDALONE_TAGS = setOf("glyph", "ldglyph", "br", "newline")
@@ -78,7 +80,7 @@ object TextLayout {
         return out.toString()
     }
 
-    /** ꜱᴍᴀʟʟ ᴄᴀᴘꜱ, leaving markup untouched. */
+    /** Replaces letters with small capitals, leaving markup untouched. */
     fun toSmallCaps(input: String): String {
         val out = StringBuilder(input.length)
         TextMetrics.scan(input, onMarkup = { markup, _ -> out.append(markup) }) { character ->

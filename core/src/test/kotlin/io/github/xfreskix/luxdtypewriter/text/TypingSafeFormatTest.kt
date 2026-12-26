@@ -45,6 +45,20 @@ class TypingSafeFormatTest {
     }
 
     @Test
+    fun `typing pauses are kept`() {
+        assertEquals("Hello<wait.20> #ff5555there", safe("Hello<wait.20> <red>there</red>"))
+        assertEquals("Hello<wait.20> there", TypingSafeFormat.apply(TextFormat.PLAIN, "Hello<wait.20> <red>there</red>", base))
+    }
+
+    @Test
+    fun `typing pauses take time but no space`() {
+        assertEquals(30, TextMetrics.pauseTicks("Hello<wait.20> there<wait.10>"))
+        assertEquals(0, TextMetrics.pauseTicks("Hello there"))
+        assertEquals(TextMetrics.visibleLength("Hello there"), TextMetrics.visibleLength("Hello<wait.20> there"))
+        assertEquals(TextMetrics.width("Hello there"), TextMetrics.width("Hello<wait.20> there"))
+    }
+
+    @Test
     fun `reset returns to the base colour`() {
         assertEquals("#55ff55a${base}b", safe("<green>a<reset>b"))
     }

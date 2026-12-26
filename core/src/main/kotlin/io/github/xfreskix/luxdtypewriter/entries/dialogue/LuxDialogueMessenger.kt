@@ -7,12 +7,10 @@ import com.typewritermc.engine.paper.entry.Modifier
 import com.typewritermc.engine.paper.entry.dialogue.MessengerState
 import com.typewritermc.engine.paper.entry.entries.EventTrigger
 import io.github.xfreskix.luxdtypewriter.LuxServices
+import io.github.xfreskix.luxdtypewriter.blueprint.BuiltDialogue
+import io.github.xfreskix.luxdtypewriter.blueprint.DialogueCallbacks
+import io.github.xfreskix.luxdtypewriter.blueprint.PageIds
 import io.github.xfreskix.luxdtypewriter.bridge.DialogueView
-import io.github.xfreskix.luxdtypewriter.bridge.OpenResult
-import io.github.xfreskix.luxdtypewriter.bridge.openAndConfirm
-import io.github.xfreskix.luxdtypewriter.build.BuiltDialogue
-import io.github.xfreskix.luxdtypewriter.build.DialogueCallbacks
-import io.github.xfreskix.luxdtypewriter.build.PageIds
 import io.github.xfreskix.luxdtypewriter.session.CompletionPolicy
 import io.github.xfreskix.luxdtypewriter.session.LuxSession
 import io.github.xfreskix.luxdtypewriter.util.LuxLogger
@@ -36,19 +34,15 @@ class LuxDialogueMessenger<E : LuxDialogueSource>(
     @Volatile
     private var built: BuiltDialogue? = null
 
-    @Volatile
-    private var lastPageReached = 0
-
-    @Volatile
-    private var chosenAnswer: LuxAnswer? = null
+    private val progress = DialogueProgress<LuxAnswer>()
 
     override val eventTriggers: List<EventTrigger>
-        get() = entry.eventTriggers + chosenAnswer?.eventTriggers.orEmpty()
+        get() = entry.eventTriggers + progress.answer?.eventTriggers.orEmpty()
 
     override val modifiers: List<Modifier>
-        get() = entry.modifiers + chosenAnswer?.modifiers.orEmpty()
+        get() = entry.modifiers + progress.answer?.modifiers.orEmpty()
 
-    override fun acceptsInput(): Boolean = super.acceptsInput() && chosenAnswer == null
+    override fun acceptsInput(): Boolean = super.acceptsInput() && progress.answer == null
 
     override fun start() {
         val dialogueId = registry.generateDialogueId()
@@ -56,9 +50,6 @@ class LuxDialogueMessenger<E : LuxDialogueSource>(
     }
 
     private suspend fun open(dialogueId: String) {
-        val session = LuxSession(player.uniqueId, dialogueId, CompletionPolicy.EXPLICIT, this)
-        this.session = session
-
         val result = runCatching {
             factory.build(entry, player, context, dialogueId, entry.speakerDisplayName.get(player, context), this)
         }.getOrElse { failure ->
@@ -66,67 +57,41 @@ class LuxDialogueMessenger<E : LuxDialogueSource>(
             verdict = MessengerState.CANCELLED
             return
         }
+        if (disposed) return
         built = result
         registry.claim(dialogueId, entry.id)
-        registry.open(session)
 
-        val opened = bridge.openAndConfirm(player, dialogueId) { bridge.open(player, result.blueprint, PageIds.FIRST) }
-        when {
-            // The sequence moved on while the window was opening.
-            opened == OpenResult.OPENED && disposed -> bridge.clearIfShowing(player, dialogueId)
-            opened != OpenResult.OPENED -> {
-                reportNotShown(opened)
-                registry.forget(dialogueId)
-                registry.release(session)
-                session.markAborting()
-                session.end()
-            }
-            else -> {
-                dialogueSent = true
-                if (result.blueprint.style.behaviour.npcFocus) {
-                    val focused = bridge.focusIfShowing(player, dialogueId) { speakerEyeLocation(player) }
-                    LuxLogger.trace(player) { "focus: '$dialogueId' focused=$focused" }
-                }
-            }
-        }
+        val session = LuxSession(player.uniqueId, dialogueId, CompletionPolicy.EXPLICIT, this)
+        val shown = show(session) { bridge.open(player, result.blueprint, PageIds.FIRST) }
+        if (!shown) registry.forget(dialogueId)
+        else if (result.blueprint.style.behaviour.npcFocus) focusSpeaker(dialogueId)
     }
 
-    private fun reportNotShown(opened: OpenResult) {
-        when (opened) {
-            OpenResult.NOT_SHOWN -> LuxLogger.warnOnce(
-                key = "never-shown-${entry.id}",
-                message = "LuxDialogues accepted Lux dialogue ${entry.label} but never showed it, so its sequence " +
-                    "was stopped. Another plugin may own the dialogue window; '/tw luxtw trace' shows each step.",
-            )
-            OpenResult.COOLDOWN -> LuxLogger.warnOnce(
-                key = "cooldown-${entry.id}",
-                message = "Lux dialogue ${entry.label} could not open while the player was on the LuxDialogues " +
-                    "command cooldown, so its sequence was stopped. Lower 'command-cooldown' in the LuxDialogues config.",
-            )
-            // Already reported by the bridge.
-            OpenResult.OPENED, OpenResult.UNAVAILABLE, OpenResult.FAILED -> Unit
-        }
+    private suspend fun focusSpeaker(dialogueId: String) {
+        val focused = bridge.focusIfShowing(player, dialogueId) { speakerEyeLocation(player) }
+        LuxLogger.trace(player) { "focus: '$dialogueId' focused=$focused" }
     }
+
+    override val neverShownWarning: String
+        get() = "LuxDialogues accepted Lux dialogue ${entry.label} but never showed it, so its sequence was " +
+            "stopped. Another plugin may own the dialogue window; '/tw luxtw trace' shows each step."
+
+    override val cooldownWarning: String
+        get() = "Lux dialogue ${entry.label} could not open while the player was on the LuxDialogues command " +
+            "cooldown, so its sequence was stopped. Lower 'command-cooldown' in the LuxDialogues config."
 
     override fun followWindow(session: LuxSession) {
-        when {
-            chosenAnswer != null -> {
-                registry.release(session)
-                session.markCompleting()
-                session.end()
-            }
-            bridge.view(player) == DialogueView.None -> {
-                if (reachedTheEnd()) session.markCompleting() else session.markAborting()
-                registry.release(session)
-                session.end()
-            }
+        if (progress.answer != null) {
+            registry.complete(session)
+        } else if (bridge.view(player) == DialogueView.None) {
+            if (reachedTheEnd()) registry.complete(session) else registry.abort(session)
         }
     }
 
     private fun reachedTheEnd(): Boolean {
         val built = built ?: return false
         if (built.answers.isNotEmpty()) return false
-        return lastPageReached == 0 || lastPageReached >= built.pageCount
+        return progress.lastPage == 0 || progress.lastPage >= built.pageCount
     }
 
     override fun release(session: LuxSession) {
@@ -138,12 +103,13 @@ class LuxDialogueMessenger<E : LuxDialogueSource>(
     }
 
     override fun onAnswerChosen(index: Int, answer: LuxAnswer) {
-        if (disposed || chosenAnswer != null) return
+        if (disposed) return
         val result = checkNotNull(built) { "Lux dialogue '${entry.id}' reported an answer before it was built." }
-        context[entry, LuxDialogueContextKeys.SELECTED_ANSWER] = index
-        context[entry, LuxDialogueContextKeys.SELECTED_ANSWER_TEXT] = result.answerTexts[index - 1]
-        chosenAnswer = answer
-        session?.markAnswered(index.toString())
+        val kept = progress.choose(answer) {
+            context[entry, LuxDialogueContextKeys.SELECTED_ANSWER] = index
+            context[entry, LuxDialogueContextKeys.SELECTED_ANSWER_TEXT] = result.answerTexts[index - 1]
+        }
+        if (kept) session?.markAnswered(index.toString())
     }
 
     override fun onReachedEnding() {
@@ -152,15 +118,14 @@ class LuxDialogueMessenger<E : LuxDialogueSource>(
 
     override fun onPageReached(renderedPage: Int, authoredPage: Int) {
         if (disposed) return
-        if (renderedPage > lastPageReached) lastPageReached = renderedPage
-        context[entry, LuxDialogueContextKeys.LAST_PAGE] = authoredPage
+        progress.reach(renderedPage) { context[entry, LuxDialogueContextKeys.LAST_PAGE] = authoredPage }
         session?.markPageChanged(PageIds.of(renderedPage))
     }
 
     override fun onEnded(session: LuxSession, completed: Boolean) {
-        LuxLogger.trace(player) { "ended: completed=$completed answered=${chosenAnswer != null} disposed=$disposed" }
+        LuxLogger.trace(player) { "ended: completed=$completed answered=${progress.answer != null} disposed=$disposed" }
         if (disposed) return
-        verdict = if (!completed && chosenAnswer == null) MessengerState.CANCELLED else MessengerState.FINISHED
+        verdict = if (!completed && progress.answer == null) MessengerState.CANCELLED else MessengerState.FINISHED
     }
 
     private companion object {

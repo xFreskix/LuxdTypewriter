@@ -27,7 +27,9 @@ replay_pid*
 # Gradle and Kotlin
 .gradle/
 .kotlin/
-build/
+# Anchored, so a source package called "build" is never ignored.
+/build/
+/core/build/
 
 # IDE
 .idea/

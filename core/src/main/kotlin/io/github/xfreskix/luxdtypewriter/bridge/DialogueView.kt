@@ -20,6 +20,14 @@ sealed interface DialogueView {
     ) : DialogueView
 }
 
+/** Whether [dialogueId] is on screen. */
+internal fun DialogueView.isShowing(dialogueId: String): Boolean =
+    this is DialogueView.Open && this.dialogueId == dialogueId
+
+/** Whether a dialogue accepted by the id field of an entry is on screen; a blank [idFilter] accepts any. */
+internal fun DialogueView.matches(idFilter: String): Boolean =
+    if (idFilter.isBlank()) this is DialogueView.Open else isShowing(idFilter)
+
 /** Whether the dialogue or page changed; typing and selection changes do not count. */
 internal fun hasMoved(previous: DialogueView, current: DialogueView): Boolean =
     if (previous is DialogueView.Open && current is DialogueView.Open) {

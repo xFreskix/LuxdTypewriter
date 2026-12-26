@@ -1,6 +1,6 @@
 package io.github.xfreskix.luxdtypewriter.bridge
 
-import io.github.xfreskix.luxdtypewriter.build.DialogueBlueprint
+import io.github.xfreskix.luxdtypewriter.blueprint.DialogueBlueprint
 import org.bukkit.Location
 import org.bukkit.entity.Player
 
@@ -16,7 +16,12 @@ interface LuxBridge {
     /** Shows [dialogue] at [pageId], replacing an open dialogue in place to avoid a flicker. */
     suspend fun open(player: Player, dialogue: DialogueBlueprint, pageId: String): OpenResult
 
-    /** Shows the YAML dialogue [dialogueId], at [pageId] or at its own start page. */
+    /**
+     * Shows the YAML dialogue [dialogueId], at [pageId] or at its own start page.
+     *
+     * A conditional start page needs any open dialogue closed first: that call
+     * answers [OpenResult.COOLDOWN] and a retry shows it, see [openByIdWhenReady].
+     */
     suspend fun openById(player: Player, dialogueId: String, pageId: String? = null): OpenResult
 
     /** Closes whatever dialogue [player] has open. */

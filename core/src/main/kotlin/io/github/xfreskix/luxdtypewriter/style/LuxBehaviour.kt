@@ -22,7 +22,7 @@ data class LuxBehaviour(
     val steadyPreventExit: LuxOverride = LuxOverride.INHERIT,
     @Help("Turn the player towards the speaking NPC when the dialogue opens.")
     val npcFocus: Boolean = false,
-    @Help("Render every dialogue line in ꜱᴍᴀʟʟ ᴄᴀᴘꜱ automatically. MiniMessage tags are left intact.")
+    @Help("Render every dialogue line in small caps automatically. MiniMessage tags are left intact.")
     val smallCaps: Boolean = false,
     @Help("Characters per dialogue line before it wraps. 0 uses 34.")
     val lineMaxLength: Int = StockStyle.LINE_MAX_LENGTH,

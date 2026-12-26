@@ -5,8 +5,6 @@ import com.typewritermc.core.utils.UntickedAsync
 import com.typewritermc.core.utils.launch
 import com.typewritermc.engine.paper.entry.dialogue.MessengerState
 import io.github.xfreskix.luxdtypewriter.bridge.DialogueView
-import io.github.xfreskix.luxdtypewriter.bridge.OpenResult
-import io.github.xfreskix.luxdtypewriter.bridge.openAndConfirm
 import io.github.xfreskix.luxdtypewriter.session.CompletionPolicy
 import io.github.xfreskix.luxdtypewriter.session.LuxSession
 import io.github.xfreskix.luxdtypewriter.util.LuxLogger
@@ -49,38 +47,19 @@ internal class LuxDialogueRefMessenger(
             verdict = MessengerState.CANCELLED
             return
         }
+        if (disposed) return
         val session = LuxSession(player.uniqueId, dialogueId, CompletionPolicy.ON_NATURAL_STOP, this)
-        this.session = session
-        registry.open(session)
-
-        val opened = bridge.openAndConfirm(player, dialogueId) { bridge.openById(player, dialogueId, startPage) }
-        when {
-            opened == OpenResult.OPENED && disposed -> bridge.clearIfShowing(player, session.dialogueId)
-            opened == OpenResult.OPENED -> dialogueSent = true
-            else -> {
-                reportNotShown(opened, dialogueId)
-                registry.release(session)
-                session.markAborting()
-                session.end()
-            }
-        }
+        show(session) { bridge.openById(player, dialogueId, startPage) }
     }
 
-    private fun reportNotShown(opened: OpenResult, dialogueId: String) {
-        when (opened) {
-            OpenResult.NOT_SHOWN -> LuxLogger.warnOnce(
-                key = "ref-never-shown-${entry.id}",
-                message = "lux_dialogue_ref ${entry.label} asked LuxDialogues to open '$dialogueId' but it never " +
-                    "showed, so its sequence was stopped. '/tw luxtw trace' shows each step.",
-            )
-            OpenResult.COOLDOWN -> LuxLogger.warnOnce(
-                key = "ref-cooldown-${entry.id}",
-                message = "lux_dialogue_ref ${entry.label} could not open '$dialogueId' while the player was on " +
-                    "the LuxDialogues command cooldown, so its sequence was stopped.",
-            )
-            OpenResult.OPENED, OpenResult.UNAVAILABLE, OpenResult.FAILED -> Unit
-        }
-    }
+    override val neverShownWarning: String
+        get() = "lux_dialogue_ref ${entry.label} asked LuxDialogues to open '${entry.dialogueId}' but it never " +
+            "showed, so its sequence was stopped. '/tw luxtw trace' shows each step."
+
+    override val cooldownWarning: String
+        get() = "lux_dialogue_ref ${entry.label} could not open '${entry.dialogueId}' while the player was on the " +
+            "LuxDialogues command cooldown, so its sequence was stopped. Lower 'command-cooldown' in the " +
+            "LuxDialogues config."
 
     override fun followWindow(session: LuxSession) {
         if (bridge.view(player) != DialogueView.None) return

@@ -5,8 +5,8 @@ import com.typewritermc.core.entries.ref
 import com.typewritermc.engine.paper.entry.entries.AudienceFilter
 import com.typewritermc.engine.paper.entry.entries.AudienceFilterEntry
 import io.github.xfreskix.luxdtypewriter.LuxServices
-import io.github.xfreskix.luxdtypewriter.bridge.DialogueView
 import io.github.xfreskix.luxdtypewriter.bridge.LuxDialogueViewChangedEvent
+import io.github.xfreskix.luxdtypewriter.bridge.matches
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -17,13 +17,10 @@ class LuxDialogueAudienceFilter(
     private val dialogueId: String,
 ) : AudienceFilter(ref) {
 
-    override fun filter(player: Player): Boolean = includes(LuxServices.bridge.view(player))
+    override fun filter(player: Player): Boolean = LuxServices.bridge.view(player).matches(dialogueId)
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onDialogueViewChanged(event: LuxDialogueViewChangedEvent) {
-        if (includes(event.previous) != includes(event.current)) event.player.refresh()
+        if (event.previous.matches(dialogueId) != event.current.matches(dialogueId)) event.player.refresh()
     }
-
-    private fun includes(view: DialogueView): Boolean =
-        view is DialogueView.Open && (dialogueId.isBlank() || view.dialogueId == dialogueId)
 }

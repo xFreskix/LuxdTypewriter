@@ -3,11 +3,11 @@ package io.github.xfreskix.luxdtypewriter.preview
 import com.typewritermc.core.extension.annotations.Singleton
 import com.typewritermc.core.utils.UntickedAsync
 import com.typewritermc.core.utils.launch
+import io.github.xfreskix.luxdtypewriter.blueprint.DialogueCallbacks
+import io.github.xfreskix.luxdtypewriter.blueprint.LuxDialogueFactory
+import io.github.xfreskix.luxdtypewriter.blueprint.PageIds
 import io.github.xfreskix.luxdtypewriter.bridge.LuxBridge
 import io.github.xfreskix.luxdtypewriter.bridge.OpenResult
-import io.github.xfreskix.luxdtypewriter.build.DialogueCallbacks
-import io.github.xfreskix.luxdtypewriter.build.LuxDialogueFactory
-import io.github.xfreskix.luxdtypewriter.build.PageIds
 import io.github.xfreskix.luxdtypewriter.entries.dialogue.LuxAnswer
 import io.github.xfreskix.luxdtypewriter.entries.dialogue.LuxDialogueSource
 import io.github.xfreskix.luxdtypewriter.session.LuxSessionRegistry

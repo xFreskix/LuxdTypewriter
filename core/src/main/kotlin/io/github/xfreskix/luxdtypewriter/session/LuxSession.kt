@@ -39,10 +39,6 @@ class LuxSession(
     var lastProgressAt: Long = System.currentTimeMillis()
         private set
 
-    /** Set when LuxdTypewriter closed the window itself. */
-    @Volatile
-    private var closeRequestedByUs: Boolean = false
-
     /** Forwards a click on the speaker NPC to the session owner. */
     fun click(select: Boolean) {
         if (isActive) listener.onClick(this, select)
@@ -96,10 +92,6 @@ class LuxSession(
         stateRef.compareAndSet(LuxSessionState.RUNNING, LuxSessionState.ABORTING)
     }
 
-    fun markCloseRequested() {
-        closeRequestedByUs = true
-    }
-
     /** Ends the session; only the first call notifies. Returns whether this call ended it. */
     fun end(): Boolean {
         val previous = stateRef.getAndSet(LuxSessionState.ENDED)
@@ -108,12 +100,24 @@ class LuxSession(
         return true
     }
 
+    /** Ends the session as finished by the player. */
+    fun complete(): Boolean {
+        markCompleting()
+        return end()
+    }
+
+    /** Ends the session as not finished, unless an ending was already reached. */
+    fun abort(): Boolean {
+        markAborting()
+        return end()
+    }
+
     private fun resolveCompleted(previous: LuxSessionState): Boolean = when (previous) {
         LuxSessionState.COMPLETING -> true
         LuxSessionState.ABORTING -> false
         // LuxDialogues closed the window itself: the only "finished" signal of a
         // YAML dialogue, an abort for a generated one.
-        else -> policy == CompletionPolicy.ON_NATURAL_STOP && !closeRequestedByUs
+        else -> policy == CompletionPolicy.ON_NATURAL_STOP
     }
 
     private fun touch() {

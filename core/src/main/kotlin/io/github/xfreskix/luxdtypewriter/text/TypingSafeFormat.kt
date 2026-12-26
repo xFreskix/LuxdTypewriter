@@ -43,7 +43,7 @@ object TypingSafeFormat {
 
         TextMetrics.scan(line, onMarkup = { markup, _ ->
             when {
-                TextMetrics.GLYPH.matches(markup) -> out.append(markup)
+                TextMetrics.isTypingSafe(markup) -> out.append(markup)
                 markup.startsWith("#") -> {
                     inlineColor = markup.lowercase(Locale.ROOT)
                     stack.clear()
@@ -62,7 +62,7 @@ object TypingSafeFormat {
     fun toPlain(line: String): String {
         val out = StringBuilder(line.length)
         TextMetrics.scan(line, onMarkup = { markup, _ ->
-            if (TextMetrics.GLYPH.matches(markup)) out.append(markup)
+            if (TextMetrics.isTypingSafe(markup)) out.append(markup)
         }) { out.append(it) }
         return out.toString()
     }

@@ -1,6 +1,7 @@
 package io.github.xfreskix.luxdtypewriter.style
 
 import com.typewritermc.core.entries.Ref
+import com.typewritermc.engine.paper.utils.Color
 import io.github.xfreskix.luxdtypewriter.text.TextMetrics
 import io.github.xfreskix.luxdtypewriter.util.LuxLogger
 
@@ -11,22 +12,30 @@ object StyleResolver {
     val DEFAULT: LuxStyleEntry by lazy { LuxStyleEntry() }
 
     /** White in the colour picker, meaning "stock colour". */
-    const val UNSET_WHITE = -1
-
-    const val DEFAULT_HOLD_TICKS = StockStyle.MESSAGE_HOLD_TICKS
+    private const val UNSET_WHITE = -1
 
     /** [DEFAULT] when [ref] is empty or points to a deleted style. */
     fun resolve(ref: Ref<LuxStyleEntry>): LuxStyleEntry {
-        if (!ref.isSet) return DEFAULT
-        return ref.get() ?: DEFAULT.also {
+        if (isMissing(ref)) {
             LuxLogger.warnOnce(
                 key = "style-missing-${ref.id}",
                 message = "A Lux dialogue references the style '${ref.id}', which does not exist. The stock " +
-                    "LuxDialogues look was used instead — including its typing speed. Re-select the style " +
+                    "LuxDialogues look was used instead, including its typing speed. Re-select the style " +
                     "in the Typewriter panel.",
             )
         }
+        return find(ref)
     }
+
+    /** Like [resolve], without a warning for a deleted style. */
+    fun find(ref: Ref<LuxStyleEntry>): LuxStyleEntry = ref.get() ?: DEFAULT
+
+    /** Whether [ref] points to a deleted style. */
+    fun isMissing(ref: Ref<LuxStyleEntry>): Boolean = ref.isSet && ref.get() == null
+
+    /** [color] as `#rrggbb`, or [stockArgb] while it is unset. */
+    fun hexOrStock(color: Color, stockArgb: Int): String =
+        StockStyle.hex(if (color.color == UNSET_WHITE) stockArgb else color.color)
 
     fun typingTicksPerCharacter(style: LuxStyleEntry): Int =
         style.behaviour.typingSpeed.takeIf { it > 0 } ?: StockStyle.TYPING_SPEED
@@ -53,10 +62,7 @@ object StyleResolver {
             ?: StockStyle.ANSWER_LINES
 
     /** Dialogue text colour as `#rrggbb`. */
-    fun dialogueTextColor(style: LuxStyleEntry): String {
-        val argb = style.dialogueText.color.color
-        return StockStyle.hex(if (argb == UNSET_WHITE) StockStyle.INK else argb)
-    }
+    fun dialogueTextColor(style: LuxStyleEntry): String = hexOrStock(style.dialogueText.color, StockStyle.INK)
 
     fun moreAnswersText(style: LuxStyleEntry): String =
         style.moreAnswersText.ifBlank { StockStyle.MORE_ANSWERS_TEXT }

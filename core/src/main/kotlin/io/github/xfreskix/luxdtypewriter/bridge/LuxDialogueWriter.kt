@@ -1,16 +1,18 @@
 package io.github.xfreskix.luxdtypewriter.bridge
 
 import com.typewritermc.engine.paper.utils.Color
-import io.github.xfreskix.luxdtypewriter.build.AnswerBlueprint
-import io.github.xfreskix.luxdtypewriter.build.DialogueBlueprint
-import io.github.xfreskix.luxdtypewriter.build.PageBlueprint
+import io.github.xfreskix.luxdtypewriter.blueprint.AnswerBlueprint
+import io.github.xfreskix.luxdtypewriter.blueprint.DialogueBlueprint
+import io.github.xfreskix.luxdtypewriter.blueprint.PageBlueprint
+import io.github.xfreskix.luxdtypewriter.style.LuxBehaviour
 import io.github.xfreskix.luxdtypewriter.style.LuxImageLayer
+import io.github.xfreskix.luxdtypewriter.style.LuxNamePlate
 import io.github.xfreskix.luxdtypewriter.style.LuxSound
 import io.github.xfreskix.luxdtypewriter.style.LuxStyleEntry
 import io.github.xfreskix.luxdtypewriter.style.SoundKeys
 import io.github.xfreskix.luxdtypewriter.style.StockStyle
 import io.github.xfreskix.luxdtypewriter.style.StyleResolver
-import io.github.xfreskix.luxdtypewriter.text.TextResolver
+import io.github.xfreskix.luxdtypewriter.text.TextLayout
 import org.aselstudios.luxdialoguesapi.Builders.Answer
 import org.aselstudios.luxdialoguesapi.Builders.Dialogue
 import org.aselstudios.luxdialoguesapi.Builders.Page
@@ -63,58 +65,91 @@ private fun AnswerBlueprint.toLuxAnswer(): Answer {
     return builder.build()
 }
 
-private fun Dialogue.Builder.applyStyle(style: LuxStyleEntry): Dialogue.Builder = apply {
-    applyLayer(style.background, StockStyle.BACKGROUND_IMAGE, StockStyle.PARCHMENT, StockStyle.BACKGROUND_OFFSET) {
-            image, tint, offset ->
-        setDialogueBackgroundImage(image, tint, offset)
-    }
-    applyLayer(
-        style.answerBackground, StockStyle.ANSWER_BACKGROUND_IMAGE, StockStyle.PARCHMENT,
-        StockStyle.ANSWER_BACKGROUND_OFFSET,
-    ) { image, tint, offset -> setAnswerBackgroundImage(image, tint, offset) }
-    applyLayer(style.arrow, StockStyle.ARROW_IMAGE, StockStyle.LIME, StockStyle.ARROW_OFFSET) { image, tint, offset ->
-        setArrowImage(image, tint, offset)
+private fun Dialogue.Builder.applyStyle(style: LuxStyleEntry): Dialogue.Builder = this
+    .applyImages(style)
+    .applyNamePlate(style.namePlate)
+    .applyTexts(style)
+    .applySounds(style)
+    .applyBehaviour(style.behaviour)
+    .setDialogueSpeed(StyleResolver.typingTicksPerCharacter(style))
+
+private fun Dialogue.Builder.applyImages(style: LuxStyleEntry): Dialogue.Builder = apply {
+    val background = style.background
+        .orStock(StockStyle.BACKGROUND_IMAGE, StockStyle.PARCHMENT, StockStyle.BACKGROUND_OFFSET)
+    setDialogueBackgroundImage(background.image, background.tint, background.offset)
+
+    val answerBackground = style.answerBackground
+        .orStock(StockStyle.ANSWER_BACKGROUND_IMAGE, StockStyle.PARCHMENT, StockStyle.ANSWER_BACKGROUND_OFFSET)
+    setAnswerBackgroundImage(answerBackground.image, answerBackground.tint, answerBackground.offset)
+
+    val arrow = style.arrow.orStock(StockStyle.ARROW_IMAGE, StockStyle.LIME, StockStyle.ARROW_OFFSET)
+    setArrowImage(arrow.image, arrow.tint, arrow.offset)
+
+    val character = style.character
+    if (character.image.isNotBlank()) {
+        setCharacterImage(character.image, character.color.toLuxHex(), character.offset)
     }
 
-    style.character.takeIf { it.image.isNotBlank() }?.let {
-        setCharacterImage(it.image, it.color.toLuxHex(), it.offset)
-    }
-
-    val plate = style.namePlate
-    if (plate.startImage.isBlank() && plate.midImage.isBlank() && plate.endImage.isBlank()) {
-        setNameImage(
-            StockStyle.NAME_START_IMAGE, StockStyle.NAME_MID_IMAGE, StockStyle.NAME_END_IMAGE,
-            StockStyle.hex(StockStyle.PARCHMENT), StockStyle.NAME_PLATE_OFFSET,
-        )
-    } else {
-        val tint = plate.color.orStock(StockStyle.PARCHMENT)
-        setNameImage(plate.startImage, plate.midImage, plate.endImage, tint, plate.offset)
-    }
-
-    setFogImage(style.fog.image.ifBlank { StockStyle.FOG_IMAGE }, style.fog.color.orStock(StockStyle.BLACK))
+    setFogImage(
+        style.fog.image.ifBlank { StockStyle.FOG_IMAGE },
+        StyleResolver.hexOrStock(style.fog.color, StockStyle.BLACK),
+    )
 
     style.customImages.filter { it.image.isNotBlank() }.forEach {
         addCustomImage(it.image, it.offset, it.color.toLuxHex())
     }
+}
 
+/** The stock plate is used only when all three parts are blank. */
+private fun Dialogue.Builder.applyNamePlate(plate: LuxNamePlate): Dialogue.Builder {
+    val tint = StyleResolver.hexOrStock(plate.color, StockStyle.PARCHMENT)
+    if (plate.startImage.isNotBlank() || plate.midImage.isNotBlank() || plate.endImage.isNotBlank()) {
+        return setNameImage(plate.startImage, plate.midImage, plate.endImage, tint, plate.offset)
+    }
+    return setNameImage(
+        StockStyle.NAME_START_IMAGE,
+        StockStyle.NAME_MID_IMAGE,
+        StockStyle.NAME_END_IMAGE,
+        StockStyle.hex(StockStyle.PARCHMENT),
+        StockStyle.NAME_PLATE_OFFSET,
+    )
+}
+
+private fun Dialogue.Builder.applyTexts(style: LuxStyleEntry): Dialogue.Builder = apply {
     setDialogueText(
-        style.dialogueText.color.orStock(StockStyle.INK),
+        StyleResolver.dialogueTextColor(style),
         style.dialogueText.offset.takeIf { it != 0 } ?: StockStyle.DIALOGUE_TEXT_OFFSET,
     )
     setAnswerText(
-        style.answerText.color.orStock(StockStyle.INK),
+        StyleResolver.hexOrStock(style.answerText.color, StockStyle.INK),
         style.answerText.offset.takeIf { it != 0 } ?: StockStyle.ANSWER_TEXT_OFFSET,
-        style.answerText.selectedColor.orStock(StockStyle.INK),
+        StyleResolver.hexOrStock(style.answerText.selectedColor, StockStyle.INK),
     )
-    setInformationText(style.informationText.color.orStock(StockStyle.INK), style.informationText.offset)
+    setInformationText(
+        StyleResolver.hexOrStock(style.informationText.color, StockStyle.INK),
+        style.informationText.offset,
+    )
+}
 
+/** The name plate is sized from the raw string, so formatting is stripped. */
+private fun Dialogue.Builder.applySpeakerName(style: LuxStyleEntry, displayName: String): Dialogue.Builder =
+    setCharacterNameText(
+        TextLayout.stripFormatting(displayName),
+        StyleResolver.hexOrStock(style.characterNameText.color, StockStyle.INK),
+        style.characterNameText.offset,
+    )
+
+private fun Dialogue.Builder.applySounds(style: LuxStyleEntry): Dialogue.Builder = apply {
     applySound(style.typingSound) { key, source, volume, pitch -> setTypingSound(key, source, volume, pitch) }
-    applySound(style.selectionSound) { key, source, volume, pitch ->
-        setSelectionSound(key, source, volume, pitch)
-    }
+    applySound(style.selectionSound) { key, source, volume, pitch -> setSelectionSound(key, source, volume, pitch) }
+}
 
-    setDialogueSpeed(StyleResolver.typingTicksPerCharacter(style))
-    val behaviour = style.behaviour
+private inline fun applySound(sound: LuxSound, setter: (String, String, Double, Double) -> Unit) {
+    if (!SoundKeys.isPlayable(sound)) setter(SILENT_KEY, "MASTER", 0.0, 1.0)
+    else setter(sound.key, sound.source.name, sound.volume, sound.pitch)
+}
+
+private fun Dialogue.Builder.applyBehaviour(behaviour: LuxBehaviour): Dialogue.Builder = apply {
     setRange(behaviour.range.takeIf { it > 0.0 } ?: StockStyle.RANGE)
     setEffect(behaviour.effect.apiValue)
     setAnswerNumbers(behaviour.answerNumbers)
@@ -125,32 +160,11 @@ private fun Dialogue.Builder.applyStyle(style: LuxStyleEntry): Dialogue.Builder 
     behaviour.steadyPreventExit.value?.let { setSteadyPreventExit(it) }
 }
 
-/** The name plate is sized from the raw string, so formatting is stripped. */
-private fun Dialogue.Builder.applySpeakerName(style: LuxStyleEntry, displayName: String): Dialogue.Builder =
-    setCharacterNameText(
-        TextResolver.stripFormatting(displayName),
-        style.characterNameText.color.orStock(StockStyle.INK),
-        style.characterNameText.offset,
-    )
+private class ResolvedLayer(val image: String, val tint: String, val offset: Int)
 
-/** A blank image means the stock layer. */
-private inline fun applyLayer(
-    layer: LuxImageLayer,
-    stockImage: String,
-    stockTint: Int,
-    stockOffset: Int,
-    setter: (String, String, Int) -> Unit,
-) {
-    if (layer.image.isBlank()) setter(stockImage, StockStyle.hex(stockTint), stockOffset)
-    else setter(layer.image, layer.color.toLuxHex(), layer.offset)
-}
-
-private inline fun applySound(sound: LuxSound, setter: (String, String, Double, Double) -> Unit) {
-    if (!SoundKeys.isPlayable(sound)) setter(SILENT_KEY, "MASTER", 0.0, 1.0)
-    else setter(sound.key, sound.source.name, sound.volume, sound.pitch)
-}
-
-private fun Color.orStock(stockArgb: Int): String =
-    if (color == StyleResolver.UNSET_WHITE) StockStyle.hex(stockArgb) else toLuxHex()
+/** A blank image means the whole stock layer. */
+private fun LuxImageLayer.orStock(stockImage: String, stockTint: Int, stockOffset: Int): ResolvedLayer =
+    if (image.isBlank()) ResolvedLayer(stockImage, StockStyle.hex(stockTint), stockOffset)
+    else ResolvedLayer(image, color.toLuxHex(), offset)
 
 private fun Color.toLuxHex(): String = StockStyle.hex(color)

@@ -12,6 +12,4 @@ object TextResolver {
         resolve(value.get(player, context), player)
 
     fun resolve(raw: String, player: Player): String = raw.parsePlaceholders(player)
-
-    fun stripFormatting(input: String): String = TextLayout.stripFormatting(input)
 }

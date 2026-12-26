@@ -102,13 +102,12 @@ class LuxSessionTest {
     }
 
     @Test
-    fun `natural-stop policy treats a requested stop as not completed`() {
+    fun `natural-stop policy treats a session we closed as not completed`() {
         val listener = RecordingListener()
         val session = session(CompletionPolicy.ON_NATURAL_STOP, listener)
 
         session.markStarted()
-        session.markCloseRequested()
-        session.end()
+        session.abort()
 
         assertEquals(false, listener.lastCompleted, "we closed it, so it was not finished by the player")
     }
